@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="chess_green">#FF769656</color>
+    <color name="chess_dark">#FF302E2B</color>
+    <color name="chess_darker">#FF262421</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

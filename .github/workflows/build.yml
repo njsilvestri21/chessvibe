@@ -1,0 +1,54 @@
+name: Build APK
+
+# Builds a debug APK on GitHub's runners, which already have the Android SDK —
+# so you get an installable APK without installing anything locally.
+#
+#   1. Push this repo to GitHub (public or private, either works).
+#   2. Actions tab -> "Build APK" -> Run workflow. It also runs on every push.
+#   3. When it finishes, download the "ChessVibe-debug-apk" artifact from the
+#      run summary, unzip it, and install app-debug.apk on your phone.
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      - name: Make the wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessVibe-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChessVibe</string>
+    <string name="start_url">https://www.chess.com/</string>
+    <string name="offline_message">No connection. Pull down to retry.</string>
+</resources>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ChessVibe</title>
+<style>
+  :root {
+    --bg: #302e2b;
+    --panel: #262421;
+    --line: #3d3a37;
+    --green: #769656;
+    --green-hi: #8aab68;
+    --amber: #c99a3f;
+    --red: #c1533f;
+    --text: #eceae7;
+    --muted: #9b9691;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.5 -apple-system, "Roboto", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
+  }
+  main {
+    max-width: 520px; margin: 0 auto;
+    padding: max(28px, env(safe-area-inset-top)) 20px
+             max(28px, env(safe-area-inset-bottom));
+  }
+  .mark {
+    width: 72px; height: 72px; margin: 8px auto 20px; display: grid; place-items: center;
+    background: var(--green); border-radius: 20px; font-size: 42px; line-height: 1;
+    color: #fff;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; text-align: center; font-weight: 600; }
+  .sub { margin: 0 0 26px; text-align: center; color: var(--muted); font-size: 15px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px; margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 14px; font-weight: 600;
+  }
+  button {
+    font: inherit; color: var(--text); background: #3a3835;
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 13px 14px; width: 100%; cursor: pointer;
+    transition: background .12s ease, transform .06s ease;
+  }
+  button:active { transform: scale(.985); background: #454340; }
+  button.primary {
+    background: var(--green); border-color: var(--green); color: #fff; font-weight: 600;
+  }
+  button.primary:active { background: var(--green-hi); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid.wide { grid-template-columns: 1fr; }
+  .status {
+    display: flex; align-items: flex-start; gap: 9px;
+    font-size: 14px; color: var(--muted); margin-top: 14px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+    flex: none; margin-top: 7px;
+  }
+  .dot.ok { background: var(--green); }
+  .dot.warn { background: var(--amber); }
+  .dot.bad { background: var(--red); }
+  .diag {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px; color: var(--muted); line-height: 1.7;
+    word-break: break-all; -webkit-user-select: text; user-select: text;
+  }
+  .diag b { color: var(--text); font-weight: 600; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px;
+    background: #201f1d; border: 1px solid var(--line);
+    border-radius: 5px; padding: 1px 5px;
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark">&#9822;</div>
+  <h1 id="title">ChessVibe</h1>
+  <p class="sub" id="subtitle">Bundled page &mdash; offline fallback and haptics test.</p>
+
+  <div class="card">
+    <h2>Connection</h2>
+    <button class="primary" id="retry">Open chess.com</button>
+    <div class="status">
+      <span class="dot" id="netDot"></span>
+      <span id="netText">Checking&hellip;</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Haptics test</h2>
+    <div class="grid">
+      <button data-h="tick">Tick</button>
+      <button data-h="click">Click</button>
+      <button data-h="heavy">Heavy</button>
+      <button data-h="doubleClick">Double</button>
+    </div>
+    <div class="grid wide" style="margin-top:10px">
+      <button data-h="buzz">Buzz 200 ms</button>
+      <button data-h="pattern">Pattern &mdash; check alert</button>
+      <button data-h="tap">Tap haptics: on</button>
+    </div>
+    <div class="status">
+      <span class="dot" id="hapDot"></span>
+      <span id="hapText">Looking for the native bridge&hellip;</span>
+    </div>
+    <div class="diag" id="diag"></div>
+  </div>
+
+  <footer>
+    <code>assets/index.html</code>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* Bump when this file changes, so a stale copy is obvious in the readout. */
+  var PAGE_REV = '2026-07-29.3';
+
+  /* ------------------------------------------------------------------ *
+   * Connection
+   * ------------------------------------------------------------------ */
+  function paintNet() {
+    var online = navigator.onLine;
+    $('netDot').className = 'dot ' + (online ? 'ok' : 'bad');
+    $('netText').textContent = online ? 'Network available' : 'No network';
+  }
+  window.addEventListener('online', paintNet);
+  window.addEventListener('offline', paintNet);
+  paintNet();
+
+  $('retry').addEventListener('click', function () {
+    var H = bridge();
+    if (H) H.click();
+    location.href = 'https://www.chess.com/';
+  });
+
+  /* ------------------------------------------------------------------ *
+   * Bridge discovery
+   *
+   * Three ways this page can be running:
+   *   1. Inside the app, after MainActivity injected its shim  -> NativeHaptics
+   *   2. Inside the app, before/without the shim               -> window.Android
+   *   3. In a plain browser (preview)                          -> neither
+   *
+   * Case 2 is handled by building the same wrapper here from the raw
+   * interface, so the page never depends on injection timing.
+   * ------------------------------------------------------------------ */
+  var tapOn = true;
+  var settled = false;
+
+  function wrapRaw(A) {
+    return {
+      _raw: true,
+      supported: function () { return A.hasVibrator(); },
+      amplitude: function () { return A.hasAmplitudeControl(); },
+      buzz: function (ms, amp) {
+        if (typeof amp === 'number') A.vibrateAmplitude(ms | 0, amp | 0);
+        else A.vibrate(ms | 0);
+      },
+      pattern: function (arr, repeat) {
+        A.vibratePattern(arr.join(','), typeof repeat === 'number' ? repeat : -1);
+      },
+      tick: function () { A.tick(); },
+      click: function () { A.click(); },
+      heavy: function () { A.heavy(); },
+      doubleClick: function () { A.doubleClick(); },
+      cancel: function () { A.cancel(); },
+      setTapHaptics: function (on) { A.setTapHapticsEnabled(!!on); }
+    };
+  }
+
+  function bridge() {
+    if (window.NativeHaptics) return window.NativeHaptics;
+    if (window.Android && typeof window.Android.vibrate === 'function') {
+      return wrapRaw(window.Android);
+    }
+    return null;
+  }
+
+  /* Last resort in a plain browser: the standard web vibration API. */
+  function webFallback() {
+    if (!navigator.vibrate) return null;
+    var v = navigator.vibrate.bind(navigator);
+    return {
+      _web: true,
+      supported: function () { return true; },
+      amplitude: function () { return false; },
+      buzz: function (ms) { v(ms); },
+      pattern: function (arr) { v(arr); },
+      tick: function () { v(10); },
+      click: function () { v(20); },
+      heavy: function () { v(40); },
+      doubleClick: function () { v([0, 20, 80, 20]); },
+      cancel: function () { v(0); },
+      setTapHaptics: function () {}
+    };
+  }
+
+  function paintDiag() {
+    var hasRaw = !!window.Android;
+    var hasShim = !!window.NativeHaptics;
+    var fromAssets = location.href.indexOf('file:///android_asset/') === 0;
+    var context;
+    if (hasRaw || fromAssets) context = 'app WebView';
+    else if (location.protocol === 'file:') context = 'browser, local file';
+    else context = 'browser';
+
+    $('diag').innerHTML =
+      'window.Android: <b>' + (hasRaw ? 'present' : 'missing') + '</b><br>' +
+      'NativeHaptics: <b>' + (hasShim ? 'injected' : 'not injected') + '</b><br>' +
+      'navigator.vibrate: <b>' + (navigator.vibrate ? 'available' : 'unavailable') + '</b><br>' +
+      'context: <b>' + context + '</b><br>' +
+      'url: <b>' + esc(location.href) + '</b><br>' +
+      'page rev: <b>' + PAGE_REV + '</b>';
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function paint() {
+    paintDiag();
+    var H = bridge();
+
+    if (H) {
+      settled = true;
+      if (!H.supported()) {
+        $('hapDot').className = 'dot warn';
+        $('hapText').textContent =
+          'Bridge connected, but this device reports no vibrator motor.';
+        return;
+      }
+      $('hapDot').className = 'dot ok';
+      $('hapText').textContent = 'Bridge connected' +
+        (H.amplitude() ? ' · amplitude control available' : ' · fixed strength') +
+        (H._raw ? ' · using window.Android directly' : '');
+      return;
+    }
+
+    if (settled) return;
+
+    /* No native bridge. Is that expected? */
+    if (window.Android) {
+      $('hapDot').className = 'dot bad';
+      $('hapText').textContent =
+        'window.Android is present but incomplete — the bridge did not initialise.';
+      return;
+    }
+
+    $('hapDot').className = 'dot warn';
+    $('hapText').textContent = webFallback()
+      ? 'Preview mode — not running inside the app, so native vibration is unavailable. ' +
+        'Buttons fall back to navigator.vibrate().'
+      : 'Preview mode — not running inside the app. Open this page in ChessVibe to test ' +
+        'native vibration.';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Buttons
+   * ------------------------------------------------------------------ */
+  var actions = {
+    tick: function (H) { H.tick(); },
+    click: function (H) { H.click(); },
+    heavy: function (H) { H.heavy(); },
+    doubleClick: function (H) { H.doubleClick(); },
+    buzz: function (H) { H.buzz(200); },
+    pattern: function (H) { H.pattern([0, 60, 70, 60, 70, 140]); }
+  };
+
+  var buttons = document.querySelectorAll('[data-h]');
+  for (var i = 0; i < buttons.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        var H = bridge() || webFallback();
+        if (!H) return;
+        var key = btn.getAttribute('data-h');
+        if (key === 'tap') {
+          tapOn = !tapOn;
+          H.setTapHaptics(tapOn);
+          btn.textContent = 'Tap haptics: ' + (tapOn ? 'on' : 'off');
+          H.tick();
+          return;
+        }
+        var fn = actions[key];
+        if (fn) fn(H);
+      });
+    })(buttons[i]);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * The shim is injected on page-finished, which can land after this
+   * script runs. Listen for it, and poll briefly as a backstop.
+   * ------------------------------------------------------------------ */
+  document.addEventListener('nativehapticsready', paint);
+
+  var tries = 0;
+  var poll = setInterval(function () {
+    if (settled || ++tries > 20) { clearInterval(poll); paint(); return; }
+    if (bridge()) { paint(); clearInterval(poll); }
+  }, 150);
+
+  paint();
+})();
+</script>
+</body>
+</html>
